@@ -21,6 +21,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -41,10 +43,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.annavo.core.design.AnnavoTheme
 import com.example.annavo.core.design.ColorPalette
-import com.example.annavo.domain.model.NutritionInfo
-import com.example.annavo.domain.model.Recipe
-import com.example.annavo.domain.model.RecipeSource
 import com.example.annavo.feature.auth.AuthScreen
+import com.example.annavo.feature.auth.AuthViewModel
 import com.example.annavo.feature.cook.CookScreen
 import com.example.annavo.feature.daily.DailyScreen
 import com.example.annavo.feature.kitchen.KitchenScreen
@@ -68,15 +68,39 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AnnavoApp() {
-    var appState by remember { mutableStateOf(AppState.Auth) }
+fun AnnavoApp(
+    authViewModel: AuthViewModel = hiltViewModel()
+) {
+    val authState by authViewModel.uiState.collectAsStateWithLifecycle()
+    var isGuestMode by remember { mutableStateOf(false) }
+    var appState by remember {
+        mutableStateOf(
+            if (authState.currentUser != null) AppState.Main else AppState.Auth
+        )
+    }
+
+    LaunchedEffect(authState.currentUser, isGuestMode) {
+        if (authState.currentUser == null && !isGuestMode && appState != AppState.Auth) {
+            appState = AppState.Auth
+        }
+    }
 
     when (appState) {
         AppState.Auth -> {
             AuthScreen(
-                viewModel = hiltViewModel(),
-                onAuthSuccess = { appState = AppState.Onboarding },
-                onSkipToMain = { appState = AppState.Main }
+                viewModel = authViewModel,
+                onAuthSuccess = {
+                    isGuestMode = false
+                    appState = AppState.Onboarding
+                },
+                onExistingUserSignedIn = {
+                    isGuestMode = false
+                    appState = AppState.Main
+                },
+                onSkipToMain = {
+                    isGuestMode = true
+                    appState = AppState.Main
+                }
             )
         }
         AppState.Onboarding -> {
@@ -198,7 +222,10 @@ fun MainNavHost(
         }
         composable("saved") {
             SavedScreen(
-                viewModel = hiltViewModel()
+                viewModel = hiltViewModel(),
+                onRecipeClick = { recipe ->
+                    navController.navigate("cook/${recipe.id}")
+                }
             )
         }
         composable("settings") {
@@ -225,40 +252,12 @@ fun MainNavHost(
         ) { backStackEntry ->
             val recipeId = backStackEntry.arguments?.getString("recipeId") ?: ""
             CookScreen(
-                recipe = placeholderRecipe(recipeId),
-                viewModel = hiltViewModel()
+                recipeId = recipeId,
+                viewModel = hiltViewModel(),
+                onBackClick = { navController.popBackStack() }
             )
         }
     }
-}
-
-private fun placeholderRecipe(recipeId: String): Recipe {
-    val now = System.currentTimeMillis()
-    return Recipe(
-        id = recipeId,
-        title = "Loading...",
-        description = "",
-        imageUrl = null,
-        prepTimeMinutes = 0,
-        cookTimeMinutes = 0,
-        servings = 4,
-        ingredients = emptyList(),
-        steps = emptyList(),
-        tags = emptyList(),
-        nutrition = NutritionInfo(
-            calories = 0,
-            proteinGrams = 0.0,
-            carbsGrams = 0.0,
-            fatGrams = 0.0,
-            fiberGrams = 0.0,
-            sugarGrams = 0.0,
-            sodiumMg = 0
-        ),
-        equipment = emptyList(),
-        source = RecipeSource.USER_CREATED,
-        createdAt = now,
-        updatedAt = now
-    )
 }
 
 enum class AppState {

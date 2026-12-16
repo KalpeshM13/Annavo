@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.annavo.domain.model.Recipe
 import com.example.annavo.domain.model.RecipeTag
+import com.example.annavo.domain.repository.AuthRepository
 import com.example.annavo.domain.usecase.GenerateRecipesUseCase
 import com.example.annavo.domain.usecase.GenerationRequest
 import com.example.annavo.domain.usecase.recipe.DeleteRecipeUseCase
@@ -24,7 +25,8 @@ class RecipeViewModel @Inject constructor(
     private val searchRecipesUseCase: SearchRecipesUseCase,
     private val saveRecipeUseCase: SaveRecipeUseCase,
     private val deleteRecipeUseCase: DeleteRecipeUseCase,
-    private val generateRecipesUseCase: GenerateRecipesUseCase
+    private val generateRecipesUseCase: GenerateRecipesUseCase,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RecipeUiState())
@@ -213,7 +215,8 @@ class RecipeViewModel @Inject constructor(
 
     private fun saveRecipe(recipe: Recipe) {
         viewModelScope.launch {
-            val result = saveRecipeUseCase.execute(recipe)
+            val uid = authRepository.currentUser?.uid ?: "guest"
+            val result = saveRecipeUseCase.execute(recipe, uid)
             result.onSuccess {
                 _uiState.update { state ->
                     val updated = state.recipes.map { r ->
@@ -229,7 +232,8 @@ class RecipeViewModel @Inject constructor(
 
     private fun deleteRecipe(recipeId: String) {
         viewModelScope.launch {
-            val result = deleteRecipeUseCase.execute(recipeId)
+            val uid = authRepository.currentUser?.uid ?: "guest"
+            val result = deleteRecipeUseCase.execute(recipeId, uid)
             result.onSuccess {
                 _uiState.update { state ->
                     state.copy(recipes = state.recipes.filter { it.id != recipeId })

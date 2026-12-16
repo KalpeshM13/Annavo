@@ -6,12 +6,19 @@ import com.example.annavo.core.Result.Companion.failure
 import com.example.annavo.core.Result.Companion.success
 import com.example.annavo.domain.model.Recipe
 import com.example.annavo.domain.model.RecipeTag
+import com.example.annavo.domain.usecase.GenerationRequest
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -61,17 +68,17 @@ class FirestoreRecipeDataSource @Inject constructor(
     }
 
     suspend fun getSavedRecipes(userId: String): Result<List<Recipe>> = try {
-        val userDoc = usersCollection.document(userId).collection("savedRecipes")
-            .orderBy("savedAt", Query.Direction.DESCENDING)
+        val userDoc = usersCollection.document(userId).collection("recipes")
+            .whereEqualTo("saved", true)
             .get().await()
-        val recipes = userDoc.documents.mapNotNull { it.toObject(RecipeDto::class.java)?.toDomain() }
+        val recipes = userDoc.documents.mapNotNull { it.toObject(RecipeDto::class.java)?.toDomain()?.copy(isSaved = true) }
         success(recipes)
     } catch (e: Exception) {
         failure(DomainError.Unknown("Failed to get saved recipes", e))
     }
 
     suspend fun getGeneratedRecipes(userId: String, limit: Int): Result<List<Recipe>> = try {
-        val userDoc = usersCollection.document(userId).collection("generatedRecipes")
+        val userDoc = usersCollection.document(userId).collection("recipes")
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .limit(limit.toLong())
             .get().await()
@@ -82,9 +89,9 @@ class FirestoreRecipeDataSource @Inject constructor(
     }
 
     suspend fun saveRecipe(recipe: Recipe, userId: String): Result<Recipe> = try {
-        val dto = RecipeDto.fromDomain(recipe)
-        recipesCollection.document(recipe.id).set(dto).await()
-        success(recipe)
+        val dto = RecipeDto.fromDomain(recipe.copy(isSaved = true))
+        usersCollection.document(userId).collection("recipes").document(recipe.id).set(dto).await()
+        success(recipe.copy(isSaved = true))
     } catch (e: Exception) {
         failure(DomainError.Unknown("Failed to save recipe", e))
     }
@@ -98,17 +105,15 @@ class FirestoreRecipeDataSource @Inject constructor(
     }
 
     suspend fun deleteRecipe(recipeId: String, userId: String): Result<Unit> = try {
-        recipesCollection.document(recipeId).delete().await()
-        usersCollection.document(userId).collection("savedRecipes").document(recipeId).delete().await()
-        usersCollection.document(userId).collection("generatedRecipes").document(recipeId).delete().await()
+        usersCollection.document(userId).collection("recipes").document(recipeId).delete().await()
         success(Unit)
     } catch (e: Exception) {
         failure(DomainError.Unknown("Failed to delete recipe", e))
     }
 
     suspend fun isRecipeSaved(recipeId: String, userId: String): Result<Boolean> = try {
-        val doc = usersCollection.document(userId).collection("savedRecipes").document(recipeId).get().await()
-        success(doc.exists())
+        val doc = usersCollection.document(userId).collection("recipes").document(recipeId).get().await()
+        success(doc.exists() && (doc.getBoolean("saved") == true || doc.getBoolean("isSaved") == true))
     } catch (e: Exception) {
         failure(DomainError.Unknown("Failed to check if recipe saved", e))
     }
@@ -125,16 +130,52 @@ class FirestoreRecipeDataSource @Inject constructor(
         failure(DomainError.Unknown("Failed to get daily recipes", e))
     }
 
+    suspend fun saveGenerationSession(userId: String, request: GenerationRequest): Result<Unit> = try {
+        val sessionId = UUID.randomUUID().toString()
+        val payload = mapOf(
+            "craving" to request.craving,
+            "servings" to request.servings,
+            "ingredients" to request.availableIngredients.map { it.name },
+            "goals" to mapOf(
+                "calories" to request.nutritionGoals.dailyCalories,
+                "proteinG" to request.nutritionGoals.proteinGrams,
+                "carbsG" to request.nutritionGoals.carbsGrams,
+                "fatG" to request.nutritionGoals.fatGrams
+            ),
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        usersCollection.document(userId).collection("sessions").document(sessionId).set(payload).await()
+        val dateKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        usersCollection.document(userId).collection("usage").document(dateKey)
+            .set(mapOf("generationsCount" to FieldValue.increment(1)), SetOptions.merge()).await()
+        success(Unit)
+    } catch (e: Exception) {
+        failure(DomainError.Unknown("Failed to record session", e))
+    }
+
+    suspend fun flagRecipe(userId: String, recipeId: String, reason: String): Result<Unit> = try {
+        val payload = mapOf(
+            "userId" to userId,
+            "recipeId" to recipeId,
+            "reason" to reason,
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+        firestore.collection("flaggedRecipes").add(payload).await()
+        success(Unit)
+    } catch (e: Exception) {
+        failure(DomainError.Unknown("Failed to flag recipe", e))
+    }
+
     fun observeSavedRecipes(userId: String): Flow<Result<List<Recipe>>> = callbackFlow {
-        val listener = usersCollection.document(userId).collection("savedRecipes")
-            .orderBy("savedAt", Query.Direction.DESCENDING)
+        val listener = usersCollection.document(userId).collection("recipes")
+            .whereEqualTo("saved", true)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     trySend(failure(DomainError.Unknown("Snapshot error", error)))
                     return@addSnapshotListener
                 }
                 val recipes = snapshot?.documents
-                    ?.mapNotNull { it.toObject(RecipeDto::class.java)?.toDomain() }
+                    ?.mapNotNull { it.toObject(RecipeDto::class.java)?.toDomain()?.copy(isSaved = true) }
                     ?: emptyList()
                 trySend(success(recipes))
             }
@@ -142,7 +183,7 @@ class FirestoreRecipeDataSource @Inject constructor(
     }
 
     fun observeGeneratedRecipes(userId: String): Flow<Result<List<Recipe>>> = callbackFlow {
-        val listener = usersCollection.document(userId).collection("generatedRecipes")
+        val listener = usersCollection.document(userId).collection("recipes")
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {

@@ -48,7 +48,12 @@ class FirestoreUserProfileDataSource @Inject constructor(
     }
 
     suspend fun deleteUserProfile(userId: String): Result<Unit> = try {
-        usersCollection.document(userId).delete().await()
+        val userRef = usersCollection.document(userId)
+        listOf("kitchen", "staples", "sessions", "recipes", "usage", "pantry").forEach { sub ->
+            val docs = userRef.collection(sub).get().await()
+            docs.documents.forEach { it.reference.delete().await() }
+        }
+        userRef.delete().await()
         success(Unit)
     } catch (e: Exception) {
         failure(DomainError.Unknown("Failed to delete user profile", e))

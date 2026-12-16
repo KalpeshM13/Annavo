@@ -22,6 +22,8 @@ import com.example.annavo.domain.model.CookingSkill
 import com.example.annavo.domain.model.DietaryPreferences
 import com.example.annavo.domain.model.NutritionGoals
 import com.example.annavo.domain.model.UserProfile
+import com.example.annavo.domain.repository.AuthRepository
+import com.example.annavo.domain.repository.UserProfileRepository
 import com.example.annavo.domain.usecase.userprofile.GetUserProfileUseCase
 import com.example.annavo.domain.usecase.userprofile.SaveUserProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -50,7 +52,9 @@ enum class DietaryRestriction(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val getUserProfileUseCase: GetUserProfileUseCase,
-    private val saveUserProfileUseCase: SaveUserProfileUseCase
+    private val saveUserProfileUseCase: SaveUserProfileUseCase,
+    private val userProfileRepository: UserProfileRepository,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -66,23 +70,51 @@ class SettingsViewModel @Inject constructor(
             is SettingsUiEvent.ToggleNotification -> toggleNotification(event.settingKey, event.enabled)
             is SettingsUiEvent.ChangeDietaryPreference -> changeDietaryPreference(event.preference, event.enabled)
             is SettingsUiEvent.ChangeCookingSkill -> changeCookingSkill(event.skill)
-            is SettingsUiEvent.Logout -> Unit
-            is SettingsUiEvent.DeleteAccount -> Unit
+            is SettingsUiEvent.Logout -> logout()
+            is SettingsUiEvent.DeleteAccount -> deleteAccount()
         }
+    }
+
+    private fun logout() {
+        viewModelScope.launch {
+            authRepository.signOut()
+        }
+    }
+
+    private fun deleteAccount() {
+        _uiState.update { it.copy(showDeleteDialog = false) }
+        viewModelScope.launch {
+            val uid = authRepository.currentUser?.uid
+            if (uid != null) {
+                userProfileRepository.deleteProfile(uid)
+            }
+            authRepository.deleteAccount()
+        }
+    }
+
+    fun dismissDeleteDialog() {
+        _uiState.update { it.copy(showDeleteDialog = false) }
     }
 
     private fun loadUserProfile() {
         viewModelScope.launch {
-            val profile = UserProfile(
-                uid = "current_user",
-                email = "",
-                displayName = "Chef",
+            val authUser = authRepository.currentUser
+            val uid = authUser?.uid ?: "guest"
+            val fallbackProfile = UserProfile(
+                uid = uid,
+                email = authUser?.email.orEmpty(),
+                displayName = authUser?.displayName?.ifBlank { "Chef" } ?: "Chef",
                 dietaryPreferences = DietaryPreferences(),
                 nutritionGoals = NutritionGoals.default(),
                 cookingSkill = CookingSkill.INTERMEDIATE,
                 allergies = emptySet(),
                 preferredCuisines = emptySet()
             )
+            val profile = if (authUser != null) {
+                getUserProfileUseCase(GetUserProfileUseCase.Request(uid)).getOrElse { fallbackProfile }
+            } else {
+                fallbackProfile
+            }
             _uiState.update { state ->
                 state.copy(
                     userProfile = profile,
@@ -266,7 +298,7 @@ class SettingsViewModel @Inject constructor(
                 }
             }
             item.id == "logout" -> onEvent(SettingsUiEvent.Logout)
-            item.id == "delete_account" -> onEvent(SettingsUiEvent.DeleteAccount)
+            item.id == "delete_account" -> _uiState.update { it.copy(showDeleteDialog = true) }
         }
     }
 
@@ -312,6 +344,12 @@ class SettingsViewModel @Inject constructor(
             }
             current.copy(sections = updatedSections, userProfile = newProfile)
         }
+
+        if (authRepository.currentUser != null) {
+            viewModelScope.launch {
+                saveUserProfileUseCase(SaveUserProfileUseCase.Request(newProfile))
+            }
+        }
     }
 
     private fun changeCookingSkill(skill: CookingSkill) {
@@ -334,6 +372,12 @@ class SettingsViewModel @Inject constructor(
             }
             current.copy(sections = updatedSections, userProfile = newProfile)
         }
+
+        if (authRepository.currentUser != null) {
+            viewModelScope.launch {
+                saveUserProfileUseCase(SaveUserProfileUseCase.Request(newProfile))
+            }
+        }
     }
 }
 
@@ -341,7 +385,8 @@ data class SettingsUiState(
     val userProfile: UserProfile? = null,
     val sections: List<Section> = emptyList(),
     val notificationsEnabled: Boolean = true,
-    val darkModeEnabled: Boolean = false
+    val darkModeEnabled: Boolean = false,
+    val showDeleteDialog: Boolean = false
 ) {
     data class Section(
         val title: String,

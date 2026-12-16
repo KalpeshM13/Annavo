@@ -16,6 +16,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -48,7 +52,8 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     SettingsScreenContent(
         uiState = uiState,
-        onEvent = viewModel::onEvent
+        onEvent = viewModel::onEvent,
+        onDismissDeleteDialog = viewModel::dismissDeleteDialog
     )
 }
 
@@ -56,7 +61,8 @@ fun SettingsScreen(
 @Composable
 fun SettingsScreenContent(
     uiState: SettingsUiState,
-    onEvent: (SettingsUiEvent) -> Unit = {}
+    onEvent: (SettingsUiEvent) -> Unit = {},
+    onDismissDeleteDialog: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier.fillMaxSize()
@@ -93,6 +99,29 @@ fun SettingsScreenContent(
                     )
                 }
             }
+        }
+
+        if (uiState.showDeleteDialog) {
+            AlertDialog(
+                onDismissRequest = onDismissDeleteDialog,
+                title = { Text("Delete Account?") },
+                text = {
+                    Text("This will permanently delete your account, saved recipes, kitchen setup, and profile data.")
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { onEvent(SettingsUiEvent.DeleteAccount) },
+                        colors = ButtonDefaults.buttonColors(containerColor = ColorPalette.error)
+                    ) {
+                        Text("Delete")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismissDeleteDialog) {
+                        Text("Cancel")
+                    }
+                }
+            )
         }
     }
 }

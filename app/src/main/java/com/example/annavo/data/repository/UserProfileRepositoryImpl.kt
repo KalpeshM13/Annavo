@@ -60,7 +60,13 @@ class UserProfileRepositoryImpl @Inject constructor(
 
     override suspend fun deleteProfile(userId: String): Result<Unit> = withContext(Dispatchers.IO) {
         appDatabase.userProfileDao().deleteUserProfile(userId)
-        firestoreDataSource.deleteUserProfile(userId)
+        appDatabase.kitchenDao().deleteKitchen(userId)
+        appDatabase.recipeDao().clearUnsavedRecipes()
+        if (userId != "guest") {
+            firestoreDataSource.deleteUserProfile(userId)
+        } else {
+            success(Unit)
+        }
     }
 
     override fun observeProfile(userId: String): Flow<Result<UserProfile>> {

@@ -1,6 +1,6 @@
 package com.example.annavo.di
 
-import com.example.annavo.data.repository.LocalRecipeGenerator
+import com.example.annavo.data.repository.FirebaseRecipeGenerator
 import com.example.annavo.domain.nutrition.FoodCompositionDatabase
 import com.example.annavo.domain.nutrition.NutritionCalculator
 import com.example.annavo.domain.nutrition.NutritionCalculatorImpl
@@ -62,7 +62,7 @@ object UseCaseModule {
 
     @Provides
     @Singleton
-    fun provideRecipeGenerator(): RecipeGenerator = LocalRecipeGenerator()
+    fun provideRecipeGenerator(generator: FirebaseRecipeGenerator): RecipeGenerator = generator
 
     @Provides
     @Singleton

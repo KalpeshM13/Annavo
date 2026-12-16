@@ -55,19 +55,22 @@ import com.example.annavo.domain.model.RecipeSource
 
 @Composable
 fun SavedScreen(
-    viewModel: SavedViewModel = hiltViewModel()
+    viewModel: SavedViewModel = hiltViewModel(),
+    onRecipeClick: (Recipe) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     SavedScreenContent(
         uiState = uiState,
-        onEvent = viewModel::onEvent
+        onEvent = viewModel::onEvent,
+        onRecipeClick = onRecipeClick
     )
 }
 
 @Composable
 fun SavedScreenContent(
     uiState: SavedUiState,
-    onEvent: (SavedUiEvent) -> Unit = {}
+    onEvent: (SavedUiEvent) -> Unit = {},
+    onRecipeClick: (Recipe) -> Unit = {}
 ) {
     Box(
         modifier = Modifier.fillMaxSize()
@@ -90,7 +93,10 @@ fun SavedScreenContent(
             } else {
                 SavedRecipesList(
                     recipes = uiState.savedRecipes,
-                    onRecipeClick = { onEvent(SavedUiEvent.OpenRecipe(it)) },
+                    onRecipeClick = {
+                        onEvent(SavedUiEvent.OpenRecipe(it))
+                        onRecipeClick(it)
+                    },
                     onRecipeLongClick = { onEvent(SavedUiEvent.ShowRecipeOptions(it)) },
                     onUnsaveClick = { onEvent(SavedUiEvent.UnsaveRecipe(it)) }
                 )
