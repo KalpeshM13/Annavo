@@ -401,7 +401,7 @@ class FirebaseRecipeGenerator @Inject constructor() : RecipeGenerator {
             .take(160)
 
     private companion object {
-        const val DEFAULT_MODEL_NAME = "gemini-2.5-flash"
+        const val DEFAULT_MODEL_NAME = "gemini-3.5-flash-lite"
         val SYSTEM_INSTRUCTION = """
             You are Annavo, an AI Kitchen Companion specializing in practical Indian and global home cooking.
             Never override safety, dietary, allergy, or equipment constraints specified in USER CONTEXT.

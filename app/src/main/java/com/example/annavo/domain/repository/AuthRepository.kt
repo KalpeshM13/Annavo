@@ -10,6 +10,7 @@ interface AuthRepository {
     suspend fun signInWithEmail(email: String, password: String): Result<AuthUser>
     suspend fun signUpWithEmail(email: String, password: String, displayName: String): Result<AuthUser>
     suspend fun signInWithGoogleIdToken(idToken: String): Result<AuthUser>
+    suspend fun signInAnonymously(): Result<AuthUser>
     suspend fun sendPasswordResetEmail(email: String): Result<Unit>
     suspend fun signOut(): Result<Unit>
     suspend fun deleteAccount(): Result<Unit>

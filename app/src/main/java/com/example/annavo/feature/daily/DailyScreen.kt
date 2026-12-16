@@ -72,13 +72,15 @@ import kotlin.math.roundToInt
 @Composable
 fun DailyScreen(
     viewModel: DailyViewModel = hiltViewModel(),
-    onRecipeClick: (Recipe) -> Unit = {}
+    onRecipeClick: (Recipe) -> Unit = {},
+    onUpgradeGuestClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     DailyScreenContent(
         uiState = uiState,
         onEvent = viewModel::onEvent,
-        onRecipeClick = onRecipeClick
+        onRecipeClick = onRecipeClick,
+        onUpgradeGuestClick = onUpgradeGuestClick
     )
 }
 
@@ -87,7 +89,8 @@ fun DailyScreen(
 fun DailyScreenContent(
     uiState: DailyUiState,
     onEvent: (DailyUiEvent) -> Unit = {},
-    onRecipeClick: (Recipe) -> Unit = {}
+    onRecipeClick: (Recipe) -> Unit = {},
+    onUpgradeGuestClick: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -106,6 +109,58 @@ fun DailyScreenContent(
                 fontSize = 14.sp,
                 color = ColorPalette.onSurfaceVariant
             )
+        }
+
+        if (uiState.isGuest) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (uiState.isGuestLimitReached) {
+                            ColorPalette.errorContainer
+                        } else {
+                            ColorPalette.secondaryContainer
+                        }
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (uiState.isGuestLimitReached) {
+                                    "Guest AI limit reached (5/5 used)"
+                                } else {
+                                    "Guest Mode: ${uiState.guestGenerationsRemaining} of ${DailyUiState.MAX_GUEST_GENERATIONS} AI generations left"
+                                },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (uiState.isGuestLimitReached) {
+                                    ColorPalette.onErrorContainer
+                                } else {
+                                    ColorPalette.onSecondaryContainer
+                                }
+                            )
+                            Text(
+                                text = "Sign up or use Google to unlock unlimited recipes.",
+                                fontSize = 12.sp,
+                                color = if (uiState.isGuestLimitReached) {
+                                    ColorPalette.onErrorContainer
+                                } else {
+                                    ColorPalette.onSecondaryContainer
+                                }
+                            )
+                        }
+                        TextButton(onClick = onUpgradeGuestClick) {
+                            Text("Sign In", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
         }
 
         item {
@@ -272,7 +327,13 @@ fun DailyScreenContent(
                     }
 
                     Button(
-                        onClick = { onEvent(DailyUiEvent.GenerateRecipes) },
+                        onClick = {
+                            if (uiState.isGuestLimitReached) {
+                                onUpgradeGuestClick()
+                            } else {
+                                onEvent(DailyUiEvent.GenerateRecipes)
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !uiState.isLoading
                     ) {
@@ -280,6 +341,8 @@ fun DailyScreenContent(
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), color = ColorPalette.onPrimary)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Generating & Verifying...")
+                        } else if (uiState.isGuestLimitReached) {
+                            Text("Sign In to Generate More Recipes", fontWeight = FontWeight.SemiBold)
                         } else {
                             Text("Generate Recipes", fontWeight = FontWeight.SemiBold)
                         }

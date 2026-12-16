@@ -2,8 +2,10 @@ package com.example.annavo.feature.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.annavo.core.Result
 import com.example.annavo.domain.model.AuthUser
 import com.example.annavo.domain.repository.AuthRepository
+import com.example.annavo.domain.repository.UserProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,7 +18,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val userProfileRepository: UserProfileRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -30,11 +33,19 @@ class AuthViewModel @Inject constructor(
                 _uiState.update { state ->
                     state.copy(
                         currentUser = user,
-                        isNewSignUp = if (user == null) false else state.isNewSignUp
+                        pendingDestination = if (user == null) null else state.pendingDestination,
+                        requiresOnboardingOnStart = if (user == null) false else state.requiresOnboardingOnStart
                     )
                 }
             }
             .launchIn(viewModelScope)
+
+        authRepository.currentUser?.let { existing ->
+            viewModelScope.launch {
+                val needsOnboarding = resolveDestination(existing) == AuthDestination.ONBOARDING
+                _uiState.update { it.copy(requiresOnboardingOnStart = needsOnboarding) }
+            }
+        }
     }
 
     fun onEvent(event: AuthUiEvent) {
@@ -42,6 +53,8 @@ class AuthViewModel @Inject constructor(
             is AuthUiEvent.SignIn -> signIn(event.email, event.password)
             is AuthUiEvent.SignUp -> signUp(event.email, event.password, event.displayName)
             is AuthUiEvent.SignInWithGoogle -> signInWithGoogle(event.idToken)
+            is AuthUiEvent.ContinueAsGuest -> continueAsGuest()
+            is AuthUiEvent.ConsumeNavigation -> _uiState.update { it.copy(pendingDestination = null) }
             is AuthUiEvent.SendPasswordReset -> sendPasswordReset(event.email)
             is AuthUiEvent.ReportError -> _uiState.update {
                 it.copy(isLoading = false, error = event.message, infoMessage = null)
@@ -67,10 +80,17 @@ class AuthViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null, infoMessage = null, isNewSignUp = false) }
+            _uiState.update { it.copy(isLoading = true, error = null, infoMessage = null, pendingDestination = null) }
             val result = authRepository.signInWithEmail(trimmedEmail, password)
             result.onSuccess { user ->
-                _uiState.update { it.copy(isLoading = false, currentUser = user, isNewSignUp = false) }
+                val destination = resolveDestination(user)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        currentUser = user,
+                        pendingDestination = destination
+                    )
+                }
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(isLoading = false, error = error.toException().message ?: "Sign in failed")
@@ -91,15 +111,21 @@ class AuthViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null, infoMessage = null, isNewSignUp = true) }
+            _uiState.update { it.copy(isLoading = true, error = null, infoMessage = null, pendingDestination = null) }
             val result = authRepository.signUpWithEmail(trimmedEmail, password, displayName)
             result.onSuccess { user ->
-                _uiState.update { it.copy(isLoading = false, currentUser = user, isNewSignUp = true) }
+                val destination = resolveDestination(user)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        currentUser = user,
+                        pendingDestination = destination
+                    )
+                }
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        isNewSignUp = false,
                         error = error.toException().message ?: "Sign up failed"
                     )
                 }
@@ -137,10 +163,17 @@ class AuthViewModel @Inject constructor(
 
     private fun signInWithGoogle(idToken: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null, infoMessage = null, isNewSignUp = false) }
+            _uiState.update { it.copy(isLoading = true, error = null, infoMessage = null, pendingDestination = null) }
             val result = authRepository.signInWithGoogleIdToken(idToken)
             result.onSuccess { user ->
-                _uiState.update { it.copy(isLoading = false, currentUser = user, isNewSignUp = false) }
+                val destination = resolveDestination(user)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        currentUser = user,
+                        pendingDestination = destination
+                    )
+                }
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
@@ -152,11 +185,45 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    private fun continueAsGuest() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null, infoMessage = null, pendingDestination = null) }
+            val result = authRepository.signInAnonymously()
+            result.onSuccess { user ->
+                val destination = resolveDestination(user)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        currentUser = user,
+                        pendingDestination = destination
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        error = error.toException().message ?: "Guest sign-in failed"
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun resolveDestination(user: AuthUser): AuthDestination {
+        val hasProfile = userProfileRepository.getProfile(user.uid) is Result.Success
+        return if (hasProfile) AuthDestination.MAIN else AuthDestination.ONBOARDING
+    }
+
     private fun signOut() {
         viewModelScope.launch {
             authRepository.signOut()
         }
     }
+}
+
+enum class AuthDestination {
+    ONBOARDING,
+    MAIN
 }
 
 data class AuthUiState(
@@ -165,13 +232,16 @@ data class AuthUiState(
     val infoMessage: String? = null,
     val currentUser: AuthUser? = null,
     val isSignUpMode: Boolean = false,
-    val isNewSignUp: Boolean = false
+    val pendingDestination: AuthDestination? = null,
+    val requiresOnboardingOnStart: Boolean = false
 )
 
 sealed interface AuthUiEvent {
     data class SignIn(val email: String, val password: String) : AuthUiEvent
     data class SignUp(val email: String, val password: String, val displayName: String) : AuthUiEvent
     data class SignInWithGoogle(val idToken: String) : AuthUiEvent
+    data object ContinueAsGuest : AuthUiEvent
+    data object ConsumeNavigation : AuthUiEvent
     data class SendPasswordReset(val email: String) : AuthUiEvent
     data class ReportError(val message: String) : AuthUiEvent
     data object SignOut : AuthUiEvent

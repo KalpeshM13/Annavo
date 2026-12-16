@@ -57,13 +57,17 @@ fun AuthScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(uiState.currentUser) {
-        if (uiState.currentUser != null) {
-            if (uiState.isNewSignUp) {
+    LaunchedEffect(uiState.pendingDestination) {
+        when (uiState.pendingDestination) {
+            AuthDestination.ONBOARDING -> {
+                viewModel.onEvent(AuthUiEvent.ConsumeNavigation)
                 onAuthSuccess()
-            } else {
+            }
+            AuthDestination.MAIN -> {
+                viewModel.onEvent(AuthUiEvent.ConsumeNavigation)
                 onExistingUserSignedIn()
             }
+            null -> Unit
         }
     }
 
@@ -105,8 +109,14 @@ fun AuthScreenContent(
                     color = ColorPalette.primary
                 )
                 Text(
-                    text = if (uiState.isSignUpMode) "Create an account" else "Sign in to continue",
-                    fontSize = 16.sp,
+                    text = when {
+                        uiState.currentUser?.isAnonymous == true ->
+                            "Link your guest data & unlock unlimited AI recipes"
+                        uiState.isSignUpMode -> "Create an account"
+                        else -> "Sign in to continue"
+                    },
+                    fontSize = 15.sp,
+                    textAlign = TextAlign.Center,
                     color = ColorPalette.onSurfaceVariant
                 )
 
@@ -307,9 +317,22 @@ fun AuthScreenContent(
                     )
                 }
 
-                TextButton(onClick = onSkipToMain) {
+                TextButton(
+                    onClick = {
+                        if (uiState.currentUser?.isAnonymous == true) {
+                            onSkipToMain()
+                        } else {
+                            onEvent(AuthUiEvent.ContinueAsGuest)
+                        }
+                    },
+                    enabled = !uiState.isLoading
+                ) {
                     Text(
-                        "Continue as Guest",
+                        if (uiState.currentUser?.isAnonymous == true) {
+                            "Back to App as Guest"
+                        } else {
+                            "Continue as Guest"
+                        },
                         fontSize = 14.sp,
                         color = ColorPalette.onSurfaceVariant
                     )

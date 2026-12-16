@@ -153,6 +153,35 @@ class FirestoreRecipeDataSource @Inject constructor(
         failure(DomainError.Unknown("Failed to record session", e))
     }
 
+    suspend fun getGuestGenerationsCount(userId: String): Result<Int> = try {
+        val doc = usersCollection.document(userId)
+            .collection("usage")
+            .document("guest_quota")
+            .get()
+            .await()
+        val count = doc.getLong("totalGenerations")?.toInt() ?: 0
+        success(count)
+    } catch (e: Exception) {
+        failure(DomainError.Unknown("Failed to get guest generation count", e))
+    }
+
+    suspend fun incrementGuestGenerationCount(userId: String): Result<Int> = try {
+        val ref = usersCollection.document(userId)
+            .collection("usage")
+            .document("guest_quota")
+        ref.set(
+            mapOf(
+                "totalGenerations" to FieldValue.increment(1),
+                "updatedAt" to FieldValue.serverTimestamp()
+            ),
+            SetOptions.merge()
+        ).await()
+        val updated = ref.get().await().getLong("totalGenerations")?.toInt() ?: 1
+        success(updated)
+    } catch (e: Exception) {
+        failure(DomainError.Unknown("Failed to update guest generation count", e))
+    }
+
     suspend fun flagRecipe(userId: String, recipeId: String, reason: String): Result<Unit> = try {
         val payload = mapOf(
             "userId" to userId,

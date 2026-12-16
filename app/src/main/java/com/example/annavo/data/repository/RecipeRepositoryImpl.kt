@@ -124,6 +124,24 @@ class RecipeRepositoryImpl @Inject constructor(
             }
         }
 
+    override suspend fun getGuestGenerationsCount(userId: String): Result<Int> =
+        withContext(Dispatchers.IO) {
+            if (userId != "guest") {
+                firestoreDataSource.getGuestGenerationsCount(userId)
+            } else {
+                success(0)
+            }
+        }
+
+    override suspend fun incrementGuestGenerationCount(userId: String): Result<Int> =
+        withContext(Dispatchers.IO) {
+            if (userId != "guest") {
+                firestoreDataSource.incrementGuestGenerationCount(userId)
+            } else {
+                success(0)
+            }
+        }
+
     override suspend fun flagRecipe(userId: String, recipeId: String, reason: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             firestoreDataSource.flagRecipe(userId, recipeId, reason)

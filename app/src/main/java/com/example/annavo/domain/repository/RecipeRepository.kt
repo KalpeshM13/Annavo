@@ -17,6 +17,8 @@ interface RecipeRepository {
     suspend fun deleteRecipe(recipeId: String, userId: String): Result<Unit>
     suspend fun isRecipeSaved(recipeId: String, userId: String): Result<Boolean>
     suspend fun saveGenerationSession(userId: String, request: GenerationRequest): Result<Unit>
+    suspend fun getGuestGenerationsCount(userId: String): Result<Int>
+    suspend fun incrementGuestGenerationCount(userId: String): Result<Int>
     suspend fun flagRecipe(userId: String, recipeId: String, reason: String): Result<Unit>
     suspend fun cacheRecipes(recipes: List<Recipe>)
     fun observeSavedRecipes(userId: String): Flow<Result<List<Recipe>>>

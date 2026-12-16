@@ -72,16 +72,17 @@ fun AnnavoApp(
     authViewModel: AuthViewModel = hiltViewModel()
 ) {
     val authState by authViewModel.uiState.collectAsStateWithLifecycle()
-    var isGuestMode by remember { mutableStateOf(false) }
     var appState by remember {
         mutableStateOf(
             if (authState.currentUser != null) AppState.Main else AppState.Auth
         )
     }
 
-    LaunchedEffect(authState.currentUser, isGuestMode) {
-        if (authState.currentUser == null && !isGuestMode && appState != AppState.Auth) {
+    LaunchedEffect(authState.currentUser, authState.requiresOnboardingOnStart) {
+        if (authState.currentUser == null && appState != AppState.Auth) {
             appState = AppState.Auth
+        } else if (authState.currentUser != null && authState.requiresOnboardingOnStart && appState == AppState.Main) {
+            appState = AppState.Onboarding
         }
     }
 
@@ -90,15 +91,12 @@ fun AnnavoApp(
             AuthScreen(
                 viewModel = authViewModel,
                 onAuthSuccess = {
-                    isGuestMode = false
                     appState = AppState.Onboarding
                 },
                 onExistingUserSignedIn = {
-                    isGuestMode = false
                     appState = AppState.Main
                 },
                 onSkipToMain = {
-                    isGuestMode = true
                     appState = AppState.Main
                 }
             )
@@ -110,13 +108,19 @@ fun AnnavoApp(
             )
         }
         AppState.Main -> {
-            MainScreen()
+            MainScreen(
+                onRequestAuthUpgrade = {
+                    appState = AppState.Auth
+                }
+            )
         }
     }
 }
 
 @Composable
-fun MainScreen() {
+fun MainScreen(
+    onRequestAuthUpgrade: () -> Unit = {}
+) {
     val mainNavController = rememberNavController()
     var selectedTab by remember { mutableIntStateOf(0) }
 
@@ -135,7 +139,8 @@ fun MainScreen() {
             MainNavHost(
                 navController = mainNavController,
                 selectedTab = selectedTab,
-                onTabChange = { selectedTab = it }
+                onTabChange = { selectedTab = it },
+                onRequestAuthUpgrade = onRequestAuthUpgrade
             )
         }
 
@@ -185,7 +190,8 @@ fun MainScreen() {
 fun MainNavHost(
     navController: NavHostController,
     selectedTab: Int,
-    onTabChange: (Int) -> Unit
+    onTabChange: (Int) -> Unit,
+    onRequestAuthUpgrade: () -> Unit = {}
 ) {
     val tabs = listOf(
         MainTab.Daily,
@@ -203,7 +209,8 @@ fun MainNavHost(
                 viewModel = hiltViewModel(),
                 onRecipeClick = { recipe ->
                     navController.navigate("recipe/${recipe.id}")
-                }
+                },
+                onUpgradeGuestClick = onRequestAuthUpgrade
             )
         }
         composable("recipes") {

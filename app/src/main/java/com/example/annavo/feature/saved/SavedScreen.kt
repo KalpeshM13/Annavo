@@ -6,6 +6,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -181,7 +183,7 @@ fun SavedRecipesList(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun SavedRecipeCard(
     recipe: Recipe,
@@ -202,7 +204,7 @@ fun SavedRecipeCard(
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -210,7 +212,7 @@ fun SavedRecipeCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(80.dp)
+                        .size(72.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(ColorPalette.surfaceContainerHighest)
                 ) {
@@ -237,16 +239,19 @@ fun SavedRecipeCard(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         AssistChip(
                             onClick = {},
                             label = {
                                 Text(
                                     text = recipe.mealType?.displayName ?: "Meal",
-                                    fontSize = 10.sp,
-                                    color = ColorPalette.onPrimaryContainer
+                                    fontSize = 11.sp,
+                                    color = ColorPalette.onPrimaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             },
                             colors = AssistChipDefaults.assistChipColors(
@@ -259,8 +264,10 @@ fun SavedRecipeCard(
                                 label = {
                                     Text(
                                         text = "AI Generated",
-                                        fontSize = 10.sp,
-                                        color = ColorPalette.onTertiaryContainer
+                                        fontSize = 11.sp,
+                                        color = ColorPalette.onTertiaryContainer,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 },
                                 colors = AssistChipDefaults.assistChipColors(
@@ -274,67 +281,15 @@ fun SavedRecipeCard(
                                 label = {
                                     Text(
                                         text = "Daily Pick",
-                                        fontSize = 10.sp,
-                                        color = ColorPalette.onSecondaryContainer
+                                        fontSize = 11.sp,
+                                        color = ColorPalette.onSecondaryContainer,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 },
                                 colors = AssistChipDefaults.assistChipColors(
                                     containerColor = ColorPalette.secondaryContainer
                                 )
-                            )
-                        }
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.Timer,
-                                contentDescription = "",
-                                tint = ColorPalette.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "${recipe.totalTimeMinutes} min",
-                                fontSize = 12.sp,
-                                color = ColorPalette.onSurfaceVariant
-                            )
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.People,
-                                contentDescription = "",
-                                tint = ColorPalette.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "${recipe.servings} servings",
-                                fontSize = 12.sp,
-                                color = ColorPalette.onSurfaceVariant
-                            )
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.LocalFireDepartment,
-                                contentDescription = "",
-                                tint = ColorPalette.error,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "${recipe.nutrition.calories} kcal",
-                                fontSize = 12.sp,
-                                color = ColorPalette.error
                             )
                         }
                     }
@@ -346,6 +301,67 @@ fun SavedRecipeCard(
                         contentDescription = "Remove from saved",
                         tint = ColorPalette.primary,
                         modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Timer,
+                        contentDescription = "",
+                        tint = ColorPalette.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "${recipe.totalTimeMinutes} min",
+                        fontSize = 12.sp,
+                        color = ColorPalette.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.People,
+                        contentDescription = "",
+                        tint = ColorPalette.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "${recipe.servings} servings",
+                        fontSize = 12.sp,
+                        color = ColorPalette.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.LocalFireDepartment,
+                        contentDescription = "",
+                        tint = ColorPalette.error,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "${recipe.nutrition.calories} kcal",
+                        fontSize = 12.sp,
+                        color = ColorPalette.error,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

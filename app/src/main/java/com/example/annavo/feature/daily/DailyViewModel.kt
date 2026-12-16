@@ -26,6 +26,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -48,13 +50,23 @@ class DailyViewModel @Inject constructor(
 
     init {
         loadUserDefaults()
+        authRepository.observeAuthState()
+            .onEach { loadUserDefaults() }
+            .launchIn(viewModelScope)
     }
 
     private fun loadUserDefaults() {
         viewModelScope.launch {
-            val uid = currentUserId()
+            val authUser = authRepository.currentUser
+            val uid = authUser?.uid ?: "guest"
+            val isGuest = authUser?.isAnonymous != false
             val profile = (userProfileRepository.getProfile(uid) as? Result.Success)?.value
             val kitchen = (kitchenRepository.getInventory(uid) as? Result.Success)?.value
+            val guestUsed = if (authUser?.isAnonymous == true) {
+                (recipeRepository.getGuestGenerationsCount(authUser.uid) as? Result.Success)?.value ?: 0
+            } else {
+                0
+            }
 
             _uiState.update { state ->
                 val availableIngredients = kitchen?.items?.map { it.name }.orEmpty()
@@ -68,7 +80,10 @@ class DailyViewModel @Inject constructor(
                     savedStaples = kitchen?.staples?.map { it.name } ?: DefaultKitchenCatalog.staples.map { it.name },
                     userCuisines = profile?.preferredCuisines ?: setOf("Indian"),
                     userDietType = profile?.dietType,
-                    userAllergens = profile?.allergies ?: emptySet()
+                    userAllergens = profile?.allergies ?: emptySet(),
+                    isGuest = isGuest,
+                    guestGenerationsUsed = guestUsed,
+                    error = if (!isGuest && state.isGuestLimitReached) null else state.error
                 )
             }
         }
@@ -116,7 +131,27 @@ class DailyViewModel @Inject constructor(
         _uiState.update { it.copy(isLoading = true, error = null, statusMessage = null) }
 
         viewModelScope.launch {
-            val uid = currentUserId()
+            val authUser = authRepository.currentUser
+            val uid = authUser?.uid ?: "guest"
+            val isGuest = authUser?.isAnonymous != false
+
+            if (isGuest) {
+                val remoteCount = if (authUser?.isAnonymous == true) {
+                    (recipeRepository.getGuestGenerationsCount(authUser.uid) as? Result.Success)?.value
+                } else null
+                val usedCount = maxOf(state.guestGenerationsUsed, remoteCount ?: 0)
+                if (usedCount >= DailyUiState.MAX_GUEST_GENERATIONS) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isGuest = true,
+                            guestGenerationsUsed = usedCount,
+                            error = "You've reached the guest limit of ${DailyUiState.MAX_GUEST_GENERATIONS} AI recipe generations. Sign up or sign in with Google to unlock unlimited generations and keep your saved data."
+                        )
+                    }
+                    return@launch
+                }
+            }
             val requestMealType = RequestMealType.entries.firstOrNull {
                 it.name == state.selectedMealType.name
             } ?: RequestMealType.ANY
@@ -168,11 +203,20 @@ class DailyViewModel @Inject constructor(
                 is Result.Success -> {
                     val ranked = result.value
                     recipeRepository.cacheRecipes(ranked.map { it.recipe })
+                    val updatedGuestCount = if (isGuest && ranked.isNotEmpty()) {
+                        val remoteUpdated = if (authUser?.isAnonymous == true) {
+                            (recipeRepository.incrementGuestGenerationCount(authUser.uid) as? Result.Success)?.value
+                        } else null
+                        maxOf(state.guestGenerationsUsed + 1, remoteUpdated ?: 0)
+                    } else {
+                        state.guestGenerationsUsed
+                    }
                     _uiState.update {
                         it.copy(
                             rankedRecipes = ranked,
                             isLoading = false,
                             error = null,
+                            guestGenerationsUsed = updatedGuestCount,
                             statusMessage = if (ranked.isEmpty()) {
                                 "No recipes matched all kitchen, allergen, and ingredient constraints. Try adding an extra ingredient or broadening your ingredients."
                             } else {
@@ -287,10 +331,21 @@ data class DailyUiState(
     val userCuisines: Set<String> = setOf("Indian"),
     val userDietType: DietType? = null,
     val userAllergens: Set<String> = emptySet(),
+    val isGuest: Boolean = false,
+    val guestGenerationsUsed: Int = 0,
     val isLoading: Boolean = false,
     val error: String? = null,
     val statusMessage: String? = null
 ) {
+    val guestGenerationsRemaining: Int
+        get() = (MAX_GUEST_GENERATIONS - guestGenerationsUsed).coerceAtLeast(0)
+
+    val isGuestLimitReached: Boolean
+        get() = isGuest && guestGenerationsUsed >= MAX_GUEST_GENERATIONS
+
+    companion object {
+        const val MAX_GUEST_GENERATIONS = 5
+    }
     val ingredientSuggestions: List<String>
         get() {
             val q = ingredientInput.trim().lowercase()

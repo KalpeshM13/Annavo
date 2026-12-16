@@ -30,7 +30,7 @@ class AnnavoApplication : Application() {
         )
         remoteConfig.setDefaultsAsync(
             mapOf(
-                "gemini_model_name" to "gemini-2.5-flash",
+                "gemini_model_name" to "gemini-3.5-flash-lite",
                 "daily_generation_limit" to 15L
             )
         )

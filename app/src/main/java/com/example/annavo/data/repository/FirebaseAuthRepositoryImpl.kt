@@ -7,6 +7,7 @@ import com.example.annavo.core.Result.Companion.success
 import com.example.annavo.domain.model.AuthUser
 import com.example.annavo.domain.repository.AuthRepository
 import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
@@ -53,7 +54,13 @@ class FirebaseAuthRepositoryImpl @Inject constructor(
         password: String,
         displayName: String
     ): Result<AuthUser> = try {
-        val result = firebaseAuth.createUserWithEmailAndPassword(email.trim(), password).await()
+        val current = firebaseAuth.currentUser
+        val result = if (current != null && current.isAnonymous) {
+            val credential = EmailAuthProvider.getCredential(email.trim(), password)
+            current.linkWithCredential(credential).await()
+        } else {
+            firebaseAuth.createUserWithEmailAndPassword(email.trim(), password).await()
+        }
         val firebaseUser = result.user
             ?: return failure(DomainError.Unknown("Sign up succeeded but user is null", null))
 
@@ -71,10 +78,33 @@ class FirebaseAuthRepositoryImpl @Inject constructor(
 
     override suspend fun signInWithGoogleIdToken(idToken: String): Result<AuthUser> = try {
         val credential = GoogleAuthProvider.getCredential(idToken, null)
-        val result = firebaseAuth.signInWithCredential(credential).await()
+        val current = firebaseAuth.currentUser
+        val result = if (current != null && current.isAnonymous) {
+            try {
+                current.linkWithCredential(credential).await()
+            } catch (_: FirebaseAuthUserCollisionException) {
+                firebaseAuth.signInWithCredential(credential).await()
+            }
+        } else {
+            firebaseAuth.signInWithCredential(credential).await()
+        }
         val user = result.user?.toDomain()
             ?: return failure(DomainError.Unknown("Google Sign-In succeeded but user is null", null))
         success(user)
+    } catch (e: Exception) {
+        failure(mapAuthError(e))
+    }
+
+    override suspend fun signInAnonymously(): Result<AuthUser> = try {
+        val current = firebaseAuth.currentUser
+        if (current != null && current.isAnonymous) {
+            success(current.toDomain())
+        } else {
+            val result = firebaseAuth.signInAnonymously().await()
+            val user = result.user?.toDomain()
+                ?: return failure(DomainError.Unknown("Guest sign-in succeeded but user is null", null))
+            success(user)
+        }
     } catch (e: Exception) {
         failure(mapAuthError(e))
     }
@@ -127,5 +157,6 @@ class FirebaseAuthRepositoryImpl @Inject constructor(
 private fun FirebaseUser.toDomain(): AuthUser = AuthUser(
     uid = uid,
     email = email,
-    displayName = displayName
+    displayName = displayName,
+    isAnonymous = isAnonymous
 )
