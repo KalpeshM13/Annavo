@@ -46,12 +46,10 @@ fun AppNavHost(
             arguments = listOf(navArgument("recipeId") { type = NavType.StringType })
         ) { backStackEntry ->
             val recipeId = backStackEntry.arguments?.getString("recipeId") ?: ""
-            RecipeScreen(
+            CookScreen(
                 recipeId = recipeId,
                 viewModel = hiltViewModel(),
-                onCookClick = { recipe ->
-                    navController.navigate("cook/${recipe.id}")
-                }
+                onBackClick = { navController.popBackStack() }
             )
         }
         composable(

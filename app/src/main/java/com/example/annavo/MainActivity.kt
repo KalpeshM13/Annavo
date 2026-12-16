@@ -224,7 +224,7 @@ fun MainNavHost(
             DailyScreen(
                 viewModel = hiltViewModel(),
                 onRecipeClick = { recipe ->
-                    navController.navigate("recipe/${recipe.id}")
+                    navController.navigate("cook/${recipe.id}")
                 },
                 onUpgradeGuestClick = onRequestAuthUpgrade
             )
@@ -262,12 +262,10 @@ fun MainNavHost(
             arguments = listOf(navArgument("recipeId") { type = NavType.StringType })
         ) { backStackEntry ->
             val recipeId = backStackEntry.arguments?.getString("recipeId") ?: ""
-            RecipeScreen(
+            CookScreen(
                 recipeId = recipeId,
                 viewModel = hiltViewModel(),
-                onCookClick = { recipe ->
-                    navController.navigate("cook/${recipe.id}")
-                }
+                onBackClick = { navController.popBackStack() }
             )
         }
         composable(
