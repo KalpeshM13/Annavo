@@ -1,15 +1,56 @@
-*.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+# Built application files
+*.apk
+*.ap_
+*.aab
+*.dex
+
+# Java / Kotlin artifacts
+*.class
+*.jar
+*.war
+*.ear
+*.hprof
+*.log
+*.tmp
+
+# Gradle & Kotlin caches
+.gradle/
+.kotlin/
+.idea/
+build/
+!gradle/wrapper/
+
+# Local configuration (SDK path, etc.)
 local.properties
+
+# Firebase / Google Services
+app/google-services.json
+
+# Keystore & signing files
+*.jks
+*.keystore
+*.key
+/keystores/
+
+# ProGuard / R8
+proguard/*
+!proguard/rules.pro
+
+# Native / NDK / CMake
+.externalNativeBuild/
+.cxx/
+*.so
+
+# Android Studio / IntelliJ IDEA
+*.iml
+*.iws
+*.ipr
+.idea/
+/captures/
+
+# OS / Misc
+.DS_Store
+Thumbs.db
+
+# AI Models Cache
+.claude/
