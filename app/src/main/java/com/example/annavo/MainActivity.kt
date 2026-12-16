@@ -3,45 +3,274 @@ package com.example.annavo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Kitchen
+import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import com.example.annavo.ui.theme.AnnavoTheme
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.annavo.core.design.AnnavoTheme
+import com.example.annavo.core.design.ColorPalette
+import com.example.annavo.domain.model.NutritionInfo
+import com.example.annavo.domain.model.Recipe
+import com.example.annavo.domain.model.RecipeSource
+import com.example.annavo.feature.auth.AuthScreen
+import com.example.annavo.feature.cook.CookScreen
+import com.example.annavo.feature.daily.DailyScreen
+import com.example.annavo.feature.kitchen.KitchenScreen
+import com.example.annavo.feature.onboarding.OnboardingScreen
+import com.example.annavo.feature.recipes.RecipeScreen
+import com.example.annavo.feature.saved.SavedScreen
+import com.example.annavo.feature.settings.SettingsScreen
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
+@OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         setContent {
             AnnavoTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                AnnavoApp()
             }
         }
     }
 }
 
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
+fun AnnavoApp() {
+    var appState by remember { mutableStateOf(AppState.Auth) }
+
+    when (appState) {
+        AppState.Auth -> {
+            AuthScreen(
+                viewModel = hiltViewModel(),
+                onAuthSuccess = { appState = AppState.Onboarding },
+                onSkipToMain = { appState = AppState.Main }
+            )
+        }
+        AppState.Onboarding -> {
+            OnboardingScreen(
+                viewModel = hiltViewModel(),
+                onComplete = { appState = AppState.Main }
+            )
+        }
+        AppState.Main -> {
+            MainScreen()
+        }
+    }
+}
+
+@Composable
+fun MainScreen() {
+    val mainNavController = rememberNavController()
+    var selectedTab by remember { mutableIntStateOf(0) }
+
+    val tabs = listOf(
+        MainTab.Daily,
+        MainTab.Recipes,
+        MainTab.Kitchen,
+        MainTab.Saved,
+        MainTab.Settings
+    )
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            MainNavHost(
+                navController = mainNavController,
+                selectedTab = selectedTab,
+                onTabChange = { selectedTab = it }
+            )
+        }
+
+        NavigationBar(
+            modifier = Modifier.fillMaxWidth(),
+            containerColor = ColorPalette.surfaceContainer,
+            contentColor = ColorPalette.onSurface
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                NavigationBarItem(
+                    icon = {
+                        Icon(
+                            tab.icon,
+                            contentDescription = tab.label,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = tab.label,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    },
+                    selected = selectedTab == index,
+                    onClick = {
+                        selectedTab = index
+                        mainNavController.navigate(tab.route) {
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    alwaysShowLabel = true,
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = ColorPalette.primary,
+                        unselectedIconColor = ColorPalette.onSurfaceVariant,
+                        selectedTextColor = ColorPalette.primary,
+                        unselectedTextColor = ColorPalette.onSurfaceVariant
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun MainNavHost(
+    navController: NavHostController,
+    selectedTab: Int,
+    onTabChange: (Int) -> Unit
+) {
+    val tabs = listOf(
+        MainTab.Daily,
+        MainTab.Recipes,
+        MainTab.Kitchen,
+        MainTab.Saved,
+        MainTab.Settings
+    )
+
+    val currentTab = tabs[selectedTab]
+
+    NavHost(navController, startDestination = currentTab.route) {
+        composable("daily") {
+            DailyScreen(
+                viewModel = hiltViewModel(),
+                onRecipeClick = { recipe ->
+                    navController.navigate("recipe/${recipe.id}")
+                }
+            )
+        }
+        composable("recipes") {
+            RecipeScreen(
+                recipeId = "",
+                viewModel = hiltViewModel(),
+                onCookClick = { recipe ->
+                    navController.navigate("cook/${recipe.id}")
+                }
+            )
+        }
+        composable("kitchen") {
+            KitchenScreen(
+                viewModel = hiltViewModel()
+            )
+        }
+        composable("saved") {
+            SavedScreen(
+                viewModel = hiltViewModel()
+            )
+        }
+        composable("settings") {
+            SettingsScreen(
+                viewModel = hiltViewModel()
+            )
+        }
+        composable(
+            route = "recipe/{recipeId}",
+            arguments = listOf(navArgument("recipeId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val recipeId = backStackEntry.arguments?.getString("recipeId") ?: ""
+            RecipeScreen(
+                recipeId = recipeId,
+                viewModel = hiltViewModel(),
+                onCookClick = { recipe ->
+                    navController.navigate("cook/${recipe.id}")
+                }
+            )
+        }
+        composable(
+            route = "cook/{recipeId}",
+            arguments = listOf(navArgument("recipeId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val recipeId = backStackEntry.arguments?.getString("recipeId") ?: ""
+            CookScreen(
+                recipe = placeholderRecipe(recipeId),
+                viewModel = hiltViewModel()
+            )
+        }
+    }
+}
+
+private fun placeholderRecipe(recipeId: String): Recipe {
+    val now = System.currentTimeMillis()
+    return Recipe(
+        id = recipeId,
+        title = "Loading...",
+        description = "",
+        imageUrl = null,
+        prepTimeMinutes = 0,
+        cookTimeMinutes = 0,
+        servings = 4,
+        ingredients = emptyList(),
+        steps = emptyList(),
+        tags = emptyList(),
+        nutrition = NutritionInfo(
+            calories = 0,
+            proteinGrams = 0.0,
+            carbsGrams = 0.0,
+            fatGrams = 0.0,
+            fiberGrams = 0.0,
+            sugarGrams = 0.0,
+            sodiumMg = 0
+        ),
+        equipment = emptyList(),
+        source = RecipeSource.USER_CREATED,
+        createdAt = now,
+        updatedAt = now
     )
 }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    AnnavoTheme {
-        Greeting("Android")
-    }
+enum class AppState {
+    Auth,
+    Onboarding,
+    Main
+}
+
+enum class MainTab(val route: String, val label: String, val icon: ImageVector) {
+    Daily("daily", "Daily", Icons.Default.WbSunny),
+    Recipes("recipes", "Recipes", Icons.Default.RestaurantMenu),
+    Kitchen("kitchen", "Kitchen", Icons.Default.Kitchen),
+    Saved("saved", "Saved", Icons.Default.Bookmark),
+    Settings("settings", "Settings", Icons.Default.Settings)
 }

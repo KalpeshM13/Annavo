@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.annavo.app"
+    namespace = "com.example.annavo"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -16,7 +16,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.annavo.app"
+        applicationId = "com.example.annavo"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
