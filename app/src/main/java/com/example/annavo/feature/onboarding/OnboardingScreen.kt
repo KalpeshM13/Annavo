@@ -93,8 +93,10 @@ fun OnboardingScreenContent(
                         .padding(end = if (step == 4) 0.dp else 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    val activeColor = ColorPalette.primary
+                    val inactiveColor = ColorPalette.outline
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        val color = if (step <= currentStep) ColorPalette.primary else ColorPalette.outline
+                        val color = if (step <= currentStep) activeColor else inactiveColor
                         drawRect(color = color, size = size)
                     }
                 }

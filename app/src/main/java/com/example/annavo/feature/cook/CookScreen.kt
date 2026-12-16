@@ -674,6 +674,12 @@ fun NutritionInfoCard(nutrition: NutritionInfo) {
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            val macroItems = listOf(
+                MacroItem("Protein", "${nutrition.proteinGrams}g", Icons.Default.FitnessCenter, ColorPalette.tertiary),
+                MacroItem("Carbs", "${nutrition.carbsGrams}g", Icons.Default.Grain, ColorPalette.secondary),
+                MacroItem("Fat", "${nutrition.fatGrams}g", Icons.Default.OilBarrel, ColorPalette.primary),
+                MacroItem("Fiber", "${nutrition.fiberGrams}g", Icons.Default.Spa, ColorPalette.tertiary)
+            )
             LazyHorizontalGrid(
                 rows = GridCells.Fixed(2),
                 modifier = Modifier
@@ -682,14 +688,7 @@ fun NutritionInfoCard(nutrition: NutritionInfo) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(
-                    listOf(
-                        MacroItem("Protein", "${nutrition.proteinGrams}g", Icons.Default.FitnessCenter, ColorPalette.tertiary),
-                        MacroItem("Carbs", "${nutrition.carbsGrams}g", Icons.Default.Grain, ColorPalette.secondary),
-                        MacroItem("Fat", "${nutrition.fatGrams}g", Icons.Default.OilBarrel, ColorPalette.primary),
-                        MacroItem("Fiber", "${nutrition.fiberGrams}g", Icons.Default.Spa, ColorPalette.tertiary)
-                    )
-                ) { item ->
+                items(macroItems) { item ->
                     MacroItemCard(item)
                 }
             }

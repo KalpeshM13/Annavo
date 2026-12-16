@@ -23,6 +23,7 @@ import com.example.annavo.domain.usecase.MealType as RequestMealType
 import com.example.annavo.domain.usecase.RankedRecipe
 import com.example.annavo.domain.usecase.recipe.SaveRecipeUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +47,8 @@ class DailyViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(DailyUiState())
     val uiState: StateFlow<DailyUiState> = _uiState.asStateFlow()
 
+    private var profileObserverJob: Job? = null
+
     private fun currentUserId(): String = authRepository.currentUser?.uid ?: "guest"
 
     init {
@@ -56,6 +59,29 @@ class DailyViewModel @Inject constructor(
     }
 
     private fun loadUserDefaults() {
+        val uidForObserver = authRepository.currentUser?.uid
+        profileObserverJob?.cancel()
+        if (uidForObserver != null) {
+            profileObserverJob = userProfileRepository.observeProfile(uidForObserver)
+                .onEach { result ->
+                    val observed = (result as? Result.Success)?.value ?: return@onEach
+                    if (observed.preferredCuisines.isNotEmpty() || observed.displayName.isNotBlank()) {
+                        _uiState.update { state ->
+                            state.copy(
+                                caloriesTarget = observed.nutritionGoals.dailyCalories.div(3).toString(),
+                                proteinTarget = observed.nutritionGoals.proteinGrams.div(3).toInt().toString(),
+                                carbsTarget = observed.nutritionGoals.carbsGrams.div(3).toInt().toString(),
+                                fatTarget = observed.nutritionGoals.fatGrams.div(3).toInt().toString(),
+                                userCuisines = observed.preferredCuisines.ifEmpty { state.userCuisines },
+                                userDietType = observed.dietType,
+                                userAllergens = observed.allergies
+                            )
+                        }
+                    }
+                }
+                .launchIn(viewModelScope)
+        }
+
         viewModelScope.launch {
             val authUser = authRepository.currentUser
             val uid = authUser?.uid ?: "guest"

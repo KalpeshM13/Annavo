@@ -10,8 +10,14 @@ import com.example.annavo.data.local.room.converters.UserProfileConverters
 data class UserProfileEntity(
     @PrimaryKey
     val userId: String,
+    val email: String = "",
+    val displayName: String = "",
+    val region: String = "India",
+    val dietType: String = "VEGETARIAN",
     val dietaryPreferencesJson: String,
     val nutritionGoalsJson: String,
+    val allergiesJson: String = "[]",
+    val dislikedIngredientsJson: String = "[]",
     val cookingSkill: String,
     val householdSize: Int,
     val preferredCuisinesJson: String,

@@ -55,6 +55,9 @@ class AuthViewModel @Inject constructor(
             is AuthUiEvent.SignInWithGoogle -> signInWithGoogle(event.idToken)
             is AuthUiEvent.ContinueAsGuest -> continueAsGuest()
             is AuthUiEvent.ConsumeNavigation -> _uiState.update { it.copy(pendingDestination = null) }
+            is AuthUiEvent.MarkOnboardingCompleted -> _uiState.update {
+                it.copy(requiresOnboardingOnStart = false, pendingDestination = null)
+            }
             is AuthUiEvent.SendPasswordReset -> sendPasswordReset(event.email)
             is AuthUiEvent.ReportError -> _uiState.update {
                 it.copy(isLoading = false, error = event.message, infoMessage = null)
@@ -78,24 +81,8 @@ class AuthViewModel @Inject constructor(
             _uiState.update { it.copy(error = "Please enter your email and password") }
             return
         }
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null, infoMessage = null, pendingDestination = null) }
-            val result = authRepository.signInWithEmail(trimmedEmail, password)
-            result.onSuccess { user ->
-                val destination = resolveDestination(user)
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        currentUser = user,
-                        pendingDestination = destination
-                    )
-                }
-            }.onFailure { error ->
-                _uiState.update {
-                    it.copy(isLoading = false, error = error.toException().message ?: "Sign in failed")
-                }
-            }
+        handleAuthAttempt("Sign in failed") {
+            authRepository.signInWithEmail(trimmedEmail, password)
         }
     }
 
@@ -109,27 +96,8 @@ class AuthViewModel @Inject constructor(
             _uiState.update { it.copy(error = "Password must be at least 6 characters") }
             return
         }
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null, infoMessage = null, pendingDestination = null) }
-            val result = authRepository.signUpWithEmail(trimmedEmail, password, displayName)
-            result.onSuccess { user ->
-                val destination = resolveDestination(user)
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        currentUser = user,
-                        pendingDestination = destination
-                    )
-                }
-            }.onFailure { error ->
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        error = error.toException().message ?: "Sign up failed"
-                    )
-                }
-            }
+        handleAuthAttempt("Sign up failed") {
+            authRepository.signUpWithEmail(trimmedEmail, password, displayName)
         }
     }
 
@@ -162,47 +130,39 @@ class AuthViewModel @Inject constructor(
     }
 
     private fun signInWithGoogle(idToken: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null, infoMessage = null, pendingDestination = null) }
-            val result = authRepository.signInWithGoogleIdToken(idToken)
-            result.onSuccess { user ->
-                val destination = resolveDestination(user)
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        currentUser = user,
-                        pendingDestination = destination
-                    )
-                }
-            }.onFailure { error ->
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        error = error.toException().message ?: "Google Sign-In failed"
-                    )
-                }
-            }
+        handleAuthAttempt("Google Sign-In failed") {
+            authRepository.signInWithGoogleIdToken(idToken)
         }
     }
 
     private fun continueAsGuest() {
+        handleAuthAttempt("Guest sign-in failed") {
+            authRepository.signInAnonymously()
+        }
+    }
+
+    private fun handleAuthAttempt(
+        fallbackError: String,
+        attempt: suspend () -> Result<AuthUser>
+    ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, infoMessage = null, pendingDestination = null) }
-            val result = authRepository.signInAnonymously()
+            val result = attempt()
             result.onSuccess { user ->
                 val destination = resolveDestination(user)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         currentUser = user,
-                        pendingDestination = destination
+                        pendingDestination = destination,
+                        requiresOnboardingOnStart = destination == AuthDestination.ONBOARDING
                     )
                 }
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = error.toException().message ?: "Guest sign-in failed"
+                        error = error.toException().message ?: fallbackError
                     )
                 }
             }
@@ -242,6 +202,7 @@ sealed interface AuthUiEvent {
     data class SignInWithGoogle(val idToken: String) : AuthUiEvent
     data object ContinueAsGuest : AuthUiEvent
     data object ConsumeNavigation : AuthUiEvent
+    data object MarkOnboardingCompleted : AuthUiEvent
     data class SendPasswordReset(val email: String) : AuthUiEvent
     data class ReportError(val message: String) : AuthUiEvent
     data object SignOut : AuthUiEvent

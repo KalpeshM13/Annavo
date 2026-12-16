@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +44,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.annavo.core.design.AnnavoTheme
 import com.example.annavo.core.design.ColorPalette
+import com.example.annavo.core.preferences.AppPreferences
+import javax.inject.Inject
 import com.example.annavo.feature.auth.AuthScreen
 import com.example.annavo.feature.auth.AuthViewModel
 import com.example.annavo.feature.cook.CookScreen
@@ -57,11 +60,21 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 @OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var appPreferences: AppPreferences
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            AnnavoTheme {
-                AnnavoApp()
+            val darkModeEnabled by appPreferences.darkModeEnabled.collectAsStateWithLifecycle()
+            AnnavoTheme(darkTheme = darkModeEnabled) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = ColorPalette.surface
+                ) {
+                    AnnavoApp()
+                }
             }
         }
     }
@@ -104,7 +117,10 @@ fun AnnavoApp(
         AppState.Onboarding -> {
             OnboardingScreen(
                 viewModel = hiltViewModel(),
-                onComplete = { appState = AppState.Main }
+                onComplete = {
+                    authViewModel.onEvent(com.example.annavo.feature.auth.AuthUiEvent.MarkOnboardingCompleted)
+                    appState = AppState.Main
+                }
             )
         }
         AppState.Main -> {
@@ -237,7 +253,8 @@ fun MainNavHost(
         }
         composable("settings") {
             SettingsScreen(
-                viewModel = hiltViewModel()
+                viewModel = hiltViewModel(),
+                onRequestUpgradeAccount = onRequestAuthUpgrade
             )
         }
         composable(

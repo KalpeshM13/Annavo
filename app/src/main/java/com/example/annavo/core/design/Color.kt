@@ -1,5 +1,8 @@
 package com.example.annavo.core.design
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 
 object AnnavoColors {
@@ -62,30 +65,30 @@ object AnnavoColors {
 }
 
 object ColorPalette {
-    val primary = AnnavoColors.Primary
-    val primaryContainer = AnnavoColors.PrimaryContainer
-    val onPrimary = AnnavoColors.OnPrimary
-    val onPrimaryContainer = AnnavoColors.OnPrimaryContainer
-    val secondary = AnnavoColors.Secondary
-    val secondaryContainer = AnnavoColors.SecondaryContainer
-    val onSecondary = AnnavoColors.OnSecondary
-    val onSecondaryContainer = AnnavoColors.OnSecondaryContainer
-    val tertiary = AnnavoColors.Tertiary
-    val tertiaryContainer = AnnavoColors.TertiaryContainer
-    val onTertiary = AnnavoColors.OnTertiary
-    val onTertiaryContainer = AnnavoColors.OnTertiaryContainer
-    val error = AnnavoColors.Error
-    val errorContainer = AnnavoColors.ErrorContainer
-    val onError = AnnavoColors.OnError
-    val onErrorContainer = AnnavoColors.OnErrorContainer
-    val warning = AnnavoColors.CookingTimer
-    val surface = AnnavoColors.Surface
-    val onSurface = AnnavoColors.OnSurface
-    val onSurfaceVariant = AnnavoColors.Outline
-    val surfaceContainer = AnnavoColors.SurfaceContainer
-    val surfaceContainerLow = AnnavoColors.SurfaceContainerLow
-    val surfaceContainerHigh = AnnavoColors.SurfaceContainerHigh
-    val surfaceContainerHighest = AnnavoColors.SurfaceContainerHighest
-    val outline = AnnavoColors.Outline
-    val outlineVariant = AnnavoColors.OutlineVariant
+    val primary: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.primary
+    val primaryContainer: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.primaryContainer
+    val onPrimary: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onPrimary
+    val onPrimaryContainer: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onPrimaryContainer
+    val secondary: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.secondary
+    val secondaryContainer: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.secondaryContainer
+    val onSecondary: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSecondary
+    val onSecondaryContainer: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSecondaryContainer
+    val tertiary: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.tertiary
+    val tertiaryContainer: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.tertiaryContainer
+    val onTertiary: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onTertiary
+    val onTertiaryContainer: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onTertiaryContainer
+    val error: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.error
+    val errorContainer: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.errorContainer
+    val onError: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onError
+    val onErrorContainer: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onErrorContainer
+    val warning: Color = AnnavoColors.CookingTimer
+    val surface: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surface
+    val onSurface: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSurface
+    val onSurfaceVariant: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    val surfaceContainer: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceContainer
+    val surfaceContainerLow: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceContainerLow
+    val surfaceContainerHigh: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceContainerHigh
+    val surfaceContainerHighest: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceContainerHighest
+    val outline: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.outline
+    val outlineVariant: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.outlineVariant
 }

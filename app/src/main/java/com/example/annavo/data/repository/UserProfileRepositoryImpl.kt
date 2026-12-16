@@ -8,6 +8,7 @@ import com.example.annavo.data.local.room.AppDatabase
 import com.example.annavo.data.local.room.UserProfileEntity
 import com.example.annavo.data.remote.firestore.FirestoreUserProfileDataSource
 import com.example.annavo.domain.model.CookingSkill
+import com.example.annavo.domain.model.DietType
 import com.example.annavo.domain.model.DietaryPreferences
 import com.example.annavo.domain.model.NutritionGoals
 import com.example.annavo.domain.model.UserProfile
@@ -100,14 +101,28 @@ private fun UserProfileEntity.toDomain(): UserProfile {
     } else {
         profileJson.decodeFromString(preferredCuisinesJson)
     }
+    val allergies: List<String> = if (allergiesJson.isBlank()) {
+        emptyList()
+    } else {
+        profileJson.decodeFromString(allergiesJson)
+    }
+    val disliked: List<String> = if (dislikedIngredientsJson.isBlank()) {
+        emptyList()
+    } else {
+        profileJson.decodeFromString(dislikedIngredientsJson)
+    }
 
     return UserProfile(
         uid = userId,
-        email = "",
-        displayName = "",
+        email = email,
+        displayName = displayName,
+        region = region.ifBlank { "India" },
+        dietType = DietType.entries.firstOrNull { it.name == dietType } ?: DietType.VEGETARIAN,
         dietaryPreferences = prefs,
         nutritionGoals = goals,
-        cookingSkill = CookingSkill.valueOf(cookingSkill),
+        allergies = allergies.toSet(),
+        dislikedIngredients = disliked.toSet(),
+        cookingSkill = CookingSkill.entries.firstOrNull { it.name == cookingSkill } ?: CookingSkill.BEGINNER,
         householdSize = householdSize,
         preferredCuisines = cuisines.toSet(),
         updatedAt = updatedAt
@@ -117,8 +132,14 @@ private fun UserProfileEntity.toDomain(): UserProfile {
 private fun UserProfile.toEntity(): UserProfileEntity {
     return UserProfileEntity(
         userId = uid,
+        email = email,
+        displayName = displayName,
+        region = region,
+        dietType = dietType.name,
         dietaryPreferencesJson = profileJson.encodeToString(dietaryPreferences),
         nutritionGoalsJson = profileJson.encodeToString(nutritionGoals),
+        allergiesJson = profileJson.encodeToString(allergies.toList()),
+        dislikedIngredientsJson = profileJson.encodeToString(dislikedIngredients.toList()),
         cookingSkill = cookingSkill.name,
         householdSize = householdSize,
         preferredCuisinesJson = profileJson.encodeToString(preferredCuisines.toList()),

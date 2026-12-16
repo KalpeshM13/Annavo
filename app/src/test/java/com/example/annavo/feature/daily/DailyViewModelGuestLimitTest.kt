@@ -21,6 +21,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -81,6 +82,7 @@ class DailyViewModelGuestLimitTest {
         coEvery { userProfileRepository.getProfile(any()) } returns success(
             UserProfile(uid = "anon-123", email = "", displayName = "Guest")
         )
+        every { userProfileRepository.observeProfile(any()) } returns emptyFlow()
         coEvery { kitchenRepository.getInventory(any()) } returns success(KitchenInventory())
         coEvery { recipeRepository.saveGenerationSession(any(), any()) } returns success(Unit)
         coEvery { generateRecipesUseCase(any()) } returns success(
